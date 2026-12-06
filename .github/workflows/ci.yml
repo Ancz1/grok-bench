@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run unit tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
+      - name: Run deterministic eval suite & render reports
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m grok_bench run suites/grok_agent_eval.json --model grok-3-mini --mock --out results/ci_run.json --markdown
+          python -m grok_bench report results/ci_run.json --format html --out results/ci_report.html
