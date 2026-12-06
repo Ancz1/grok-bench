@@ -1,0 +1,107 @@
+{
+  "name": "grok-agent-core-v1",
+  "system_prompt": "You are a precise engineering assistant. Follow output schemas and tool signatures strictly.",
+  "cases": [
+    {
+      "id": "structured-json-release-notes",
+      "category": "structured_output",
+      "prompt": "Summarize this commit into JSON with keys version (string), breaking (boolean), and highlights (array): 'v2.1.0 adds streaming tool-call retries and reduces cold start by 35% with no breaking changes.'",
+      "response_format": { "type": "json_object" },
+      "assertions": [
+        {
+          "type": "json_schema",
+          "required": ["version", "breaking", "highlights"],
+          "properties": {
+            "version": "string",
+            "breaking": "boolean",
+            "highlights": "array"
+          }
+        },
+        { "type": "contains", "value": "2.1.0" },
+        { "type": "max_latency_ms", "value": 4000 }
+      ],
+      "mock_response": {
+        "content": "{\"version\": \"2.1.0\", \"breaking\": false, \"highlights\": [\"Adds streaming tool-call retries\", \"Reduces cold start latency by 35%\"]}",
+        "prompt_tokens": 86,
+        "completion_tokens": 34,
+        "latency_ms": 210.4
+      }
+    },
+    {
+      "id": "tool-call-order-lookup",
+      "category": "tool_calling",
+      "prompt": "Check shipment status for order ORD-98412 in region EU.",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "lookup_shipment",
+            "description": "Retrieve live shipment tracking by order ID and region.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "order_id": { "type": "string" },
+                "region": { "type": "string" }
+              },
+              "required": ["order_id", "region"]
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "type": "tool_call",
+          "name": "lookup_shipment",
+          "arguments_subset": {
+            "order_id": "ORD-98412",
+            "region": "EU"
+          }
+        },
+        { "type": "max_latency_ms", "value": 3500 }
+      ],
+      "mock_response": {
+        "content": "",
+        "tool_calls": [
+          {
+            "name": "lookup_shipment",
+            "arguments": { "order_id": "ORD-98412", "region": "EU" }
+          }
+        ],
+        "prompt_tokens": 142,
+        "completion_tokens": 22,
+        "latency_ms": 178.9
+      }
+    },
+    {
+      "id": "python-sql-injection-fix",
+      "category": "coding_security",
+      "prompt": "Rewrite `cursor.execute(f\"SELECT * FROM users WHERE email = '{email}'\")` safely in Python sqlite3 using parameterized queries.",
+      "assertions": [
+        { "type": "contains", "value": "cursor.execute" },
+        { "type": "regex", "pattern": "\\?.*\\(\\s*email\\s*,\\s*\\)" },
+        { "type": "not_contains", "value": "f\"SELECT" }
+      ],
+      "mock_response": {
+        "content": "Use a parameterized query:\n```python\ncursor.execute(\"SELECT * FROM users WHERE email = ?\", (email,))\n```",
+        "prompt_tokens": 64,
+        "completion_tokens": 29,
+        "latency_ms": 195.0
+      }
+    },
+    {
+      "id": "margin-math-reasoning",
+      "category": "reasoning",
+      "prompt": "An item has landed cost $12.00, marketplace commission 15%, and target net margin 25%. What selling price hits the target margin? Give the exact dollar amount.",
+      "assertions": [
+        { "type": "regex", "pattern": "\\$?20(\\.00)?" },
+        { "type": "max_latency_ms", "value": 5000 }
+      ],
+      "mock_response": {
+        "content": "Selling price = 12.00 / (1 - 0.15 - 0.25) = 12.00 / 0.60 = $20.00.",
+        "prompt_tokens": 58,
+        "completion_tokens": 28,
+        "latency_ms": 162.5
+      }
+    }
+  ]
+}

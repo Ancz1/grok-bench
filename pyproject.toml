@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grok-bench"
+version = "0.1.0"
+description = "Zero-dependency CLI evaluation harness for xAI Grok models, structured JSON outputs, and tool-calling agents."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [
+  {name = "Ancz1"}
+]
+keywords = ["grok", "xai", "llm-eval", "benchmark", "tool-calling", "cli", "ci"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.scripts]
+grok-bench = "grok_bench.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
