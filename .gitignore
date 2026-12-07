@@ -10,5 +10,6 @@ venv/
 .env
 results/
 *.html
+!docs/index.html
 .DS_Store
 Thumbs.db

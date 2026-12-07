@@ -17,9 +17,11 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
-      - name: Run deterministic eval suite & render reports
+      - name: Run deterministic eval suite & render comparison reports
         env:
           PYTHONPATH: src
         run: |
-          python -m grok_bench run suites/grok_agent_eval.json --model grok-3-mini --mock --out results/ci_run.json --markdown
-          python -m grok_bench report results/ci_run.json --format html --out results/ci_report.html
+          python -m grok_bench run suites/grok_agent_eval.json --model grok-4 --mock --out results/grok4.json --markdown
+          python -m grok_bench run suites/grok_agent_eval.json --model grok-3-mini --mock --out results/mini.json
+          python -m grok_bench report results/mini.json --format html --out results/ci_report.html
+          python -m grok_bench compare results/grok4.json results/mini.json --format markdown

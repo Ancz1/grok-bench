@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from .compare import render_comparison_html, render_comparison_markdown
 from .diff import compare_runs
 from .report import render_html, render_markdown
 from .runner import load_suite_file, run_suite
@@ -61,6 +62,19 @@ def cmd_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    runs = [json.loads(Path(p).read_text(encoding="utf-8")) for p in args.run_files]
+    rendered = render_comparison_html(runs) if args.format == "html" else render_comparison_markdown(runs)
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered, encoding="utf-8")
+        print(f"Wrote {args.format} comparison report to {out_path}")
+    else:
+        print(rendered)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="grok-bench",
@@ -92,6 +106,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Return exit code 2 if any previously passing case failed.",
     )
     p_diff.set_defaults(func=cmd_diff)
+
+    p_cmp = sub.add_parser("compare", help="Generate a side-by-side multi-model Markdown or HTML matrix.")
+    p_cmp.add_argument("run_files", nargs="+", help="Two or more saved run JSON files.")
+    p_cmp.add_argument("--format", choices=["markdown", "html"], default="markdown")
+    p_cmp.add_argument("--out", help="Optional output file path.")
+    p_cmp.set_defaults(func=cmd_compare)
 
     return parser
 
