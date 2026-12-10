@@ -10,7 +10,7 @@ Zero-dependency CLI evaluation, multi-model comparison, and CI regression harnes
 
 ![grok-bench Multi-Model Comparison Dashboard](docs/screenshot-report.png)
 
-Write declarative JSON test suites, run them live against `https://api.x.ai/v1/chat/completions` (or deterministically offline with `--mock` in CI), compare `grok-4`, `grok-4-fast`, and `grok-3-mini` side-by-side, and fail pull requests automatically when prompt or model changes cause regressions. Includes [`AGENTS.md`](AGENTS.md) tailored for Grok Build and coding agents.
+Write declarative JSON test suites, run them live against `https://api.x.ai/v1/chat/completions` (or deterministically offline with `--mock` in CI), compare `grok-4.7`, `grok-4`, `grok-4-fast`, and `grok-3-mini` side-by-side, and fail pull requests automatically when prompt or model changes cause regressions. Includes [`AGENTS.md`](AGENTS.md) and [`skills/grok-bench/SKILL.md`](skills/grok-bench/SKILL.md) tailored for Grok Build and coding agents.
 
 ## Workflow
 
@@ -44,19 +44,20 @@ flowchart LR
 pip install -e .
 
 # 1. Run deterministic offline replays across models (no API key needed)
+PYTHONPATH=src python -m grok_bench run suites/grok_agent_eval.json --model grok-4.7 --mock --out results/grok47.json
 PYTHONPATH=src python -m grok_bench run suites/grok_agent_eval.json --model grok-4 --mock --out results/grok4.json
 PYTHONPATH=src python -m grok_bench run suites/grok_agent_eval.json --model grok-3-mini --mock --out results/mini.json --markdown
 
 # 2. Generate side-by-side multi-model HTML dashboard or Markdown table
-PYTHONPATH=src python -m grok_bench compare results/grok4.json results/mini.json --format html --out results/compare.html
-PYTHONPATH=src python -m grok_bench compare results/grok4.json results/mini.json --format markdown
+PYTHONPATH=src python -m grok_bench compare results/grok47.json results/grok4.json results/mini.json --format html --out results/compare.html
+PYTHONPATH=src python -m grok_bench compare results/grok47.json results/mini.json --format markdown
 
 # 3. Run live against xAI Grok API
 export XAI_API_KEY="xai-..."
-PYTHONPATH=src python -m grok_bench run suites/grok_agent_eval.json --model grok-4 --out results/grok4_live.json
+PYTHONPATH=src python -m grok_bench run suites/grok_agent_eval.json --model grok-4.7 --out results/grok47_live.json
 
 # 4. Catch regressions in CI (exits 2 on regression)
-PYTHONPATH=src python -m grok_bench diff results/grok4.json results/mini.json --fail-on-regression
+PYTHONPATH=src python -m grok_bench diff results/grok47.json results/mini.json --fail-on-regression
 ```
 
 ## Running Tests

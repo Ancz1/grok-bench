@@ -12,12 +12,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .assertions import AssertionResult, evaluate_assertions
 
 DEFAULT_XAI_BASE_URL = "https://api.x.ai/v1"
 
 # Indicative USD per 1M tokens (input, output) for cost budgeting; overrideable via suite config.
+# Standard tier (<200k prompt tokens for grok-4.7).
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "grok-4.7": (2.00, 6.00),
     "grok-4": (3.00, 15.00),
     "grok-4-fast": (0.20, 0.50),
     "grok-3": (3.00, 15.00),
@@ -86,7 +89,7 @@ def _call_xai_live(
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_key}",
-            "User-Agent": "grok-bench/0.1.0",
+            "User-Agent": f"grok-bench/{__version__}",
         },
         method="POST",
     )
@@ -150,6 +153,14 @@ def run_suite(
         raise RuntimeError("XAI_API_KEY is required for live runs (pass --mock for offline replay).")
 
     default_system = suite.get("system_prompt")
+    raw_overrides = suite.get("pricing_overrides")
+    pricing_overrides: dict[str, tuple[float, float]] | None = None
+    if isinstance(raw_overrides, dict):
+        pricing_overrides = {
+            str(k): (float(v[0]), float(v[1]))
+            for k, v in raw_overrides.items()
+            if isinstance(v, (list, tuple)) and len(v) == 2
+        }
     cases = list(suite.get("cases", []))
     results: list[CaseResult] = []
 
@@ -183,7 +194,7 @@ def run_suite(
                 latency_ms=latency_ms,
             )
             passed = all(a.passed for a in assertion_results)
-            cost = estimate_cost_usd(model, in_tok, out_tok)
+            cost = estimate_cost_usd(model, in_tok, out_tok, pricing_overrides=pricing_overrides)
             results.append(
                 CaseResult(
                     case_id=case_id,

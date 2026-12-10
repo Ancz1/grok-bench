@@ -10,13 +10,26 @@ from pathlib import Path
 from grok_bench.cli import main as cli_main
 from grok_bench.diff import compare_runs
 from grok_bench.report import render_html, render_markdown
-from grok_bench.runner import load_suite_file, run_suite
+from grok_bench.runner import estimate_cost_usd, load_suite_file, run_suite
 
 
 class TestRunnerReportAndDiff(unittest.TestCase):
     def setUp(self) -> None:
         self.suite_path = Path(__file__).resolve().parent.parent / "suites" / "grok_agent_eval.json"
         self.suite = load_suite_file(self.suite_path)
+
+    def test_grok_47_pricing_and_suite_override(self) -> None:
+        self.assertAlmostEqual(estimate_cost_usd("grok-4.7", 500_000, 250_000), 2.5)
+        custom_suite = json.loads(json.dumps(self.suite))
+        custom_suite["pricing_overrides"] = {"grok-4.7": [4.00, 12.00]}
+        run = run_suite(custom_suite, model="grok-4.7", mock=True)
+        base_run = run_suite(self.suite, model="grok-4.7", mock=True)
+        self.assertEqual(run["summary"]["passed"], 4)
+        self.assertAlmostEqual(
+            run["summary"]["estimated_cost_usd"],
+            base_run["summary"]["estimated_cost_usd"] * 2.0,
+            places=5,
+        )
 
     def test_mock_suite_passes_all_cases(self) -> None:
         run = run_suite(self.suite, model="grok-3-mini", mock=True)

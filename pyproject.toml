@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grok-bench"
-version = "0.1.1"
+version = "0.1.2"
 description = "Zero-dependency CLI evaluation harness for xAI Grok models, structured JSON outputs, and tool-calling agents."
 readme = "README.md"
 license = {text = "MIT"}
