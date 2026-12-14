@@ -20,6 +20,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         suite,
         model=args.model,
         mock=args.mock,
+        base_url=args.base_url,
         timeout_s=args.timeout,
     )
     if args.out:
@@ -62,6 +63,79 @@ def cmd_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_init(args: argparse.Namespace) -> int:
+    starter = {
+        "name": args.name,
+        "system_prompt": "You are a concise engineering assistant. Follow schemas and tool signatures strictly.",
+        "pricing_overrides": {"grok-4.7": [2.00, 6.00], "gpt-6.3-astra": [8.00, 40.00]},
+        "cases": [
+            {
+                "id": "json-status-summary",
+                "category": "structured_output",
+                "prompt": "Return JSON with keys status (string) and checks_passed (boolean) for a clean build.",
+                "response_format": {"type": "json_object"},
+                "assertions": [
+                    {
+                        "type": "json_schema",
+                        "required": ["status", "checks_passed"],
+                        "properties": {"status": "string", "checks_passed": "boolean"},
+                    },
+                    {"type": "max_latency_ms", "value": 4000},
+                ],
+                "mock_response": {
+                    "content": "{\"status\": \"ok\", \"checks_passed\": true}",
+                    "prompt_tokens": 72,
+                    "completion_tokens": 20,
+                    "latency_ms": 180.0,
+                },
+            },
+            {
+                "id": "tool-dispatch-check",
+                "category": "tool_calling",
+                "prompt": "Run diagnostics for service auth-gateway in env staging.",
+                "tools": [
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": "run_diag",
+                            "description": "Inspect service health by name and environment.",
+                            "parameters": {
+                                "type": "object",
+                                "properties": {
+                                    "service": {"type": "string"},
+                                    "env": {"type": "string"},
+                                },
+                                "required": ["service", "env"],
+                            },
+                        },
+                    }
+                ],
+                "assertions": [
+                    {
+                        "type": "tool_call",
+                        "name": "run_diag",
+                        "arguments_subset": {"service": "auth-gateway", "env": "staging"},
+                    }
+                ],
+                "mock_response": {
+                    "content": "",
+                    "tool_calls": [
+                        {"name": "run_diag", "arguments": {"service": "auth-gateway", "env": "staging"}}
+                    ],
+                    "prompt_tokens": 115,
+                    "completion_tokens": 24,
+                    "latency_ms": 195.0,
+                },
+            },
+        ],
+    }
+    out_path = Path(args.out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(starter, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote starter eval suite '{args.name}' to {out_path}")
+    return 0
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
     runs = [json.loads(Path(p).read_text(encoding="utf-8")) for p in args.run_files]
     rendered = render_comparison_html(runs) if args.format == "html" else render_comparison_markdown(runs)
@@ -84,8 +158,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_run = sub.add_parser("run", help="Execute a benchmark suite against xAI Grok API or mock replay.")
     p_run.add_argument("suite", help="Path to suite JSON file.")
-    p_run.add_argument("--model", default="grok-3-mini", help="xAI Grok model name.")
+    p_run.add_argument("--model", default="grok-3-mini", help="xAI Grok or Grok Build model name (e.g. grok-4.7, gpt-6.3-astra).")
     p_run.add_argument("--mock", action="store_true", help="Run deterministic offline mock replay.")
+    p_run.add_argument("--base-url", help="Override OpenAI-compatible chat completions base URL (default: XAI_BASE_URL or https://api.x.ai/v1).")
     p_run.add_argument("--timeout", type=float, default=45.0)
     p_run.add_argument("--out", help="Write full JSON results to file.")
     p_run.add_argument("--markdown", action="store_true", help="Print Markdown scorecard to stdout.")
@@ -112,6 +187,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_cmp.add_argument("--format", choices=["markdown", "html"], default="markdown")
     p_cmp.add_argument("--out", help="Optional output file path.")
     p_cmp.set_defaults(func=cmd_compare)
+
+    p_init = sub.add_parser("init", help="Scaffold a starter JSON eval suite file.")
+    p_init.add_argument("out_path", help="Destination JSON path (e.g. suites/custom_eval.json).")
+    p_init.add_argument("--name", default="custom-eval-v1", help="Suite name written into the template.")
+    p_init.set_defaults(func=cmd_init)
 
     return parser
 

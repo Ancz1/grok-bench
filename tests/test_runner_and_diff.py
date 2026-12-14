@@ -31,6 +31,23 @@ class TestRunnerReportAndDiff(unittest.TestCase):
             places=5,
         )
 
+    def test_gpt_63_astra_pricing_and_init_command(self) -> None:
+        self.assertAlmostEqual(estimate_cost_usd("gpt-6.3-astra", 500_000, 250_000), 14.0)
+        g47 = run_suite(self.suite, model="grok-4.7", mock=True)
+        astra = run_suite(self.suite, model="gpt-6.3-astra", mock=True)
+        self.assertGreater(
+            astra["summary"]["estimated_cost_usd"],
+            g47["summary"]["estimated_cost_usd"] * 4.0,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            suite_file = Path(tmp) / "starter.json"
+            self.assertEqual(cli_main(["init", str(suite_file), "--name", "smoke-starter"]), 0)
+            loaded = load_suite_file(suite_file)
+            self.assertEqual(loaded["name"], "smoke-starter")
+            starter_run = run_suite(loaded, model="gpt-6.3-astra", mock=True)
+            self.assertEqual(starter_run["summary"]["passed"], starter_run["summary"]["total"])
+
     def test_mock_suite_passes_all_cases(self) -> None:
         run = run_suite(self.suite, model="grok-3-mini", mock=True)
         self.assertEqual(run["summary"]["total"], 4)

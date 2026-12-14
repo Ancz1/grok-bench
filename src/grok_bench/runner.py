@@ -21,6 +21,7 @@ DEFAULT_XAI_BASE_URL = "https://api.x.ai/v1"
 # Standard tier (<200k prompt tokens for grok-4.7).
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "grok-4.7": (2.00, 6.00),
+    "gpt-6.3-astra": (8.00, 40.00),
     "grok-4": (3.00, 15.00),
     "grok-4-fast": (0.20, 0.50),
     "grok-3": (3.00, 15.00),
